@@ -1,0 +1,2 @@
+# ParkingTool has no external dependencies.
+# Requires Python 3.6+
