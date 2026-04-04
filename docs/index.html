@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ParkingTool</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="container">
+    <h1>ParkingTool</h1>
+    <p class="subtitle">Free parking session generator for Hangtag lots</p>
+
+    <form id="configForm" autocomplete="off">
+      <div class="field">
+        <label for="plate">License Plate</label>
+        <input type="text" id="plate" placeholder="ABC123" required>
+      </div>
+      <div class="field">
+        <label for="email">Email</label>
+        <input type="email" id="email" placeholder="you@example.com" required>
+      </div>
+      <div class="field">
+        <label for="ezCode">EZ Code</label>
+        <input type="text" id="ezCode" placeholder="12345" required>
+        <div class="hint">From the Hangtag parking sign</div>
+      </div>
+      <div class="row">
+        <div class="field">
+          <label for="hours">Hours</label>
+          <input type="number" id="hours" min="0" max="23" value="1">
+        </div>
+        <div class="field">
+          <label for="minutes">Minutes</label>
+          <input type="number" id="minutes" min="0" max="59" value="0">
+        </div>
+      </div>
+      <div class="checkbox-row">
+        <input type="checkbox" id="remember" checked>
+        <label for="remember" style="margin:0;font-weight:400;color:inherit">Remember my settings</label>
+      </div>
+      <button type="submit" class="btn-primary">Generate</button>
+      <div id="formError" class="error"></div>
+    </form>
+
+    <div id="output">
+      <div class="card">
+        <div class="card-label">Recommended</div>
+        <div class="card-title">Userscript (iOS &amp; Android)</div>
+        <div class="card-desc">Direct API calls — fast and reliable. Works with Tampermonkey or Userscripts app.</div>
+        <button class="btn-action btn-download" id="btnDownload">Download parkingtool.user.js</button>
+        <details>
+          <summary>Android setup (Tampermonkey)</summary>
+          <div class="instructions">
+            <ol>
+              <li>Install <strong>Firefox for Android</strong> from the Play Store</li>
+              <li>Install the <strong>Tampermonkey</strong> extension (Menu &gt; Add-ons)</li>
+              <li>Open the downloaded <code>parkingtool.user.js</code> in Firefox, or paste it into a new Tampermonkey script</li>
+              <li>Bookmark your parking page:<span class="parking-url" id="urlAndroid"></span></li>
+              <li>Tap the bookmark &mdash; the script runs automatically</li>
+            </ol>
+          </div>
+        </details>
+        <details>
+          <summary>iOS setup (Userscripts)</summary>
+          <div class="instructions">
+            <ol>
+              <li>Install <strong>Userscripts</strong> from the App Store (free, open source)</li>
+              <li>Enable it: Settings &rarr; Safari &rarr; Extensions &rarr; Userscripts &rarr; ON</li>
+              <li>In Safari, tap the puzzle piece icon &rarr; Userscripts &rarr; add the downloaded file</li>
+              <li>Bookmark your parking page:<span class="parking-url" id="urlIOS"></span></li>
+              <li>Tap the bookmark &mdash; the script runs automatically</li>
+            </ol>
+          </div>
+        </details>
+      </div>
+
+      <div class="card">
+        <div class="card-label">Fallback</div>
+        <div class="card-title">Bookmarklet (any browser)</div>
+        <div class="card-desc">DOM-based automation. Drag the button to your bookmark bar, or copy the URL.</div>
+        <div class="btn-row">
+          <a class="btn-action btn-bookmarklet" id="bookmarkletLink" href="#">Park Now</a>
+          <button class="btn-action btn-copy" id="btnCopy">Copy URL</button>
+        </div>
+        <details>
+          <summary>Setup instructions</summary>
+          <div class="instructions">
+            <ol>
+              <li><strong>Desktop:</strong> Drag the <em>Park Now</em> button above to your bookmark bar</li>
+              <li><strong>Mobile:</strong> Tap <em>Copy URL</em>, create a new bookmark, and paste as the address</li>
+              <li>Navigate to your parking page:<span class="parking-url" id="urlBookmarklet"></span></li>
+              <li>Tap the bookmarklet &mdash; it fills the form and starts a free session</li>
+            </ol>
+          </div>
+        </details>
+      </div>
+    </div>
+  </div>
+
+<script src="app.js"></script>
+</body>
+</html>
