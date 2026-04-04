@@ -81,12 +81,9 @@ var USERSCRIPT_TEMPLATE = `// ==UserScript==
   var MINUTES = 0;
   // ──────────────────────────────────────────────────────────
 
-  var rcScript = document.querySelector('script[src*="recaptcha/api.js"]');
-  var RECAPTCHA_KEY = rcScript && new URL(rcScript.src).searchParams.get('render');
-  var apiEntry = performance.getEntriesByType('resource').find(function(e) { return e.name.includes('/api/ia/open'); });
-  var API_BASE = apiEntry ? new URL(apiEntry.name).origin : null;
   var EZ_CODE = window.location.pathname.split('/').pop();
   var CHANNEL = 'hangtag.io';
+  var API_BASE = null;
 
   function gql(path, query, variables, headers) {
     var body = { query: query };
@@ -116,6 +113,14 @@ var USERSCRIPT_TEMPLATE = `// ==UserScript==
   async function run() {
     try {
       await waitForRecaptcha();
+
+      var rcScript = document.querySelector('script[src*="recaptcha/api.js"]');
+      var RECAPTCHA_KEY = rcScript && new URL(rcScript.src).searchParams.get('render');
+      if (!RECAPTCHA_KEY) throw new Error('Could not find reCAPTCHA site key');
+
+      var apiEntry = performance.getEntriesByType('resource').find(function(e) { return e.name.includes('/api/ia/open'); });
+      API_BASE = apiEntry ? new URL(apiEntry.name).origin : null;
+      if (!API_BASE) throw new Error('Could not determine API base URL');
 
       var token = await grecaptcha.execute(RECAPTCHA_KEY, { action: 'submit' });
 
