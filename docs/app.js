@@ -66,9 +66,9 @@ var USERSCRIPT_TEMPLATE = `// ==UserScript==
 // @namespace    parkingtool
 // @version      2.0
 // @description  One-tap free parking via Hangtag API (no DOM manipulation)
-// @match        https://pay.hangtag.io/en/park/*
+// @match        https://pay.hangtag.io/en/park/REPLACE_EZ
 // @grant        none
-// @run-at       document-idle
+// @run-at       document-start
 // ==/UserScript==
 
 (function() {
@@ -79,32 +79,46 @@ var USERSCRIPT_TEMPLATE = `// ==UserScript==
   var EMAIL = 'REPLACE_ME@example.com';
   var HOURS = 1;
   var MINUTES = 0;
+  var EZ_CODE = 'REPLACE_EZ';
   // ──────────────────────────────────────────────────────────
 
-  var EZ_CODE = window.location.pathname.split('/').pop();
   var CHANNEL = 'hangtag.io';
   var API_BASE = null;
+
+  // Intercept fetch to discover the API origin from the page's own requests
+  var _origFetch = window.fetch;
+  window.fetch = function() {
+    var url = typeof arguments[0] === 'string' ? arguments[0] : (arguments[0] && arguments[0].url);
+    if (url && url.includes('/api/') && !API_BASE) {
+      try { API_BASE = new URL(url).origin; } catch(e) {}
+    }
+    return _origFetch.apply(this, arguments);
+  };
 
   function gql(path, query, variables, headers) {
     var body = { query: query };
     if (variables) body.variables = variables;
     var h = { 'Content-Type': 'application/json' };
     if (headers) { for (var k in headers) h[k] = headers[k]; }
-    return fetch(API_BASE + path, {
+    return _origFetch(API_BASE + path, {
       method: 'POST', headers: h, body: JSON.stringify(body)
     }).then(function(r) { return r.json(); });
   }
 
-  function waitForRecaptcha() {
+  function waitForReady() {
     return new Promise(function(resolve, reject) {
       var n = 0;
       var timer = setInterval(function() {
-        if (window.grecaptcha && grecaptcha.execute) {
+        var recaptchaReady = window.grecaptcha && grecaptcha.execute;
+        if (recaptchaReady && API_BASE) {
           clearInterval(timer);
           resolve();
         } else if (++n > 60) {
           clearInterval(timer);
-          reject(new Error('reCAPTCHA not loaded'));
+          var missing = [];
+          if (!recaptchaReady) missing.push('reCAPTCHA');
+          if (!API_BASE) missing.push('API base URL');
+          reject(new Error('Timed out waiting for: ' + missing.join(', ')));
         }
       }, 500);
     });
@@ -112,15 +126,11 @@ var USERSCRIPT_TEMPLATE = `// ==UserScript==
 
   async function run() {
     try {
-      await waitForRecaptcha();
+      await waitForReady();
 
       var rcScript = document.querySelector('script[src*="recaptcha/api.js"]');
       var RECAPTCHA_KEY = rcScript && new URL(rcScript.src).searchParams.get('render');
       if (!RECAPTCHA_KEY) throw new Error('Could not find reCAPTCHA site key');
-
-      var apiEntry = performance.getEntriesByType('resource').find(function(e) { return e.name.includes('/api/ia/open'); });
-      API_BASE = apiEntry ? new URL(apiEntry.name).origin : null;
-      if (!API_BASE) throw new Error('Could not determine API base URL');
 
       var token = await grecaptcha.execute(RECAPTCHA_KEY, { action: 'submit' });
 
@@ -198,7 +208,8 @@ function generateUserscript(plate, email, ezCode, hours, minutes) {
     .replace(/var PLATE = '.*?'/, "var PLATE = '" + plate + "'")
     .replace(/var EMAIL = '.*?'/, "var EMAIL = '" + email + "'")
     .replace(/var HOURS = \d+/, 'var HOURS = ' + hours)
-    .replace(/var MINUTES = \d+/, 'var MINUTES = ' + minutes);
+    .replace(/var MINUTES = \d+/, 'var MINUTES = ' + minutes)
+    .replace(/REPLACE_EZ/g, ezCode);
 }
 
 function downloadFile(filename, content) {
