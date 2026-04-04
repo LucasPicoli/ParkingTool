@@ -105,6 +105,34 @@ var USERSCRIPT_TEMPLATE = `// ==UserScript==
     }).then(function(r) { return r.json(); });
   }
 
+  var _overlayEl = null;
+  function showOverlay(msg) {
+    if (!_overlayEl) {
+      var style = document.createElement('style');
+      style.textContent = '@keyframes pt-spin{to{transform:rotate(360deg)}}';
+      document.documentElement.appendChild(style);
+      _overlayEl = document.createElement('div');
+      _overlayEl.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;'
+        + 'background:rgba(0,0,0,0.85);display:flex;flex-direction:column;'
+        + 'align-items:center;justify-content:center;z-index:2147483647;';
+      var spinner = document.createElement('div');
+      spinner.style.cssText = 'width:48px;height:48px;border:4px solid rgba(255,255,255,0.2);'
+        + 'border-top-color:#fff;border-radius:50%;animation:pt-spin .8s linear infinite;';
+      var text = document.createElement('div');
+      text.id = 'pt-overlay-msg';
+      text.style.cssText = 'color:#fff;font:16px/1.4 -apple-system,sans-serif;margin-top:16px;';
+      text.textContent = msg;
+      _overlayEl.appendChild(spinner);
+      _overlayEl.appendChild(text);
+      document.documentElement.appendChild(_overlayEl);
+    } else {
+      document.getElementById('pt-overlay-msg').textContent = msg;
+    }
+  }
+  function hideOverlay() {
+    if (_overlayEl) { _overlayEl.remove(); _overlayEl = null; }
+  }
+
   function waitForReady() {
     return new Promise(function(resolve, reject) {
       var n = 0;
@@ -126,19 +154,23 @@ var USERSCRIPT_TEMPLATE = `// ==UserScript==
 
   async function run() {
     try {
+      showOverlay('Waiting for page to load\\u2026');
       await waitForReady();
 
+      showOverlay('Verifying reCAPTCHA\\u2026');
       var rcScript = document.querySelector('script[src*="recaptcha/api.js"]');
       var RECAPTCHA_KEY = rcScript && new URL(rcScript.src).searchParams.get('render');
       if (!RECAPTCHA_KEY) throw new Error('Could not find reCAPTCHA site key');
 
       var token = await grecaptcha.execute(RECAPTCHA_KEY, { action: 'submit' });
 
+      showOverlay('Authenticating\\u2026');
       var authData = await gql('/api/ia/open',
         '{ getGuestUserAccess { authenticationResponse { accessToken idToken } } }');
       var auth = authData.data.getGuestUserAccess.authenticationResponse;
       var headers = { identity: auth.idToken, authorization: auth.accessToken };
 
+      showOverlay('Getting quote\\u2026');
       var duration = 'P0Y0M0DT' + HOURS + 'H' + MINUTES + 'M0S';
       var quoteData = await gql('/api/posw',
         'mutation q($r: QuoteRequest) { createQuote(request: $r) { quoteId total currency } }',
@@ -146,28 +178,34 @@ var USERSCRIPT_TEMPLATE = `// ==UserScript==
         headers);
 
       if (quoteData.errors) {
+        hideOverlay();
         alert('ParkingTool: ' + quoteData.errors[0].message);
         return;
       }
 
       var quote = quoteData.data.createQuote;
       if (parseFloat(quote.total) !== 0) {
+        hideOverlay();
         alert('ParkingTool: NOT free (' + quote.total + ' ' + quote.currency + '). Aborting.');
         return;
       }
 
+      showOverlay('Starting session\\u2026');
       var orderData = await gql('/api/posw',
         'mutation o($r: OrderRequest) { createPendingOrder(request: $r) { orderId } }',
         { r: { quoteId: quote.quoteId, vehicleId: PLATE, notificationEmailAddress: EMAIL, channel: CHANNEL } },
         headers);
 
       if (orderData.errors) {
+        hideOverlay();
         alert('ParkingTool: ' + orderData.errors[0].message);
         return;
       }
 
+      hideOverlay();
       alert('Parking session started!');
     } catch (e) {
+      hideOverlay();
       alert('ParkingTool error: ' + e.message);
     }
   }
