@@ -2,7 +2,7 @@
 
 One-tap free parking session automation for [Hangtag](https://pay.hangtag.io) parking lots.
 
-Automates the Hangtag web flow: fills in your license plate, email, selects duration, gets a quote, and starts a free session automatically.
+Calls the Hangtag API directly to get a quote and start a free parking session — no UI automation or DOM manipulation.
 
 ## Setup
 
@@ -36,16 +36,15 @@ This prints setup instructions for each platform and patches `parkingtool.user.j
 4. Bookmark `https://pay.hangtag.io/en/park/<YOUR_EZ_CODE>`
 5. Tap the bookmark — the script runs automatically
 
-The Tampermonkey script title includes your plate and lot code (e.g. "ParkingTool — ABC123 @ 12345") so you can manage multiple lots easily.
+### iOS (Userscripts)
 
-### iOS (Shortcuts)
+1. Install **[Userscripts](https://apps.apple.com/app/userscripts/id1463298887)** from the App Store (free, open source)
+2. Enable it: Settings → Safari → Extensions → Userscripts → ON
+3. In Safari, tap the puzzle piece icon → Userscripts → add `parkingtool.user.js`
+4. Bookmark `https://pay.hangtag.io/en/park/<YOUR_EZ_CODE>`
+5. Tap the bookmark — the script runs automatically
 
-1. Open the **Shortcuts** app
-2. Create a new Shortcut with two actions:
-   - **Open URLs** — set to `https://pay.hangtag.io/en/park/<YOUR_EZ_CODE>`
-   - **Run JavaScript on Web Page** — paste the iOS JS from the `python parkingtool.py` output
-3. Add the Shortcut to your Home Screen (tap `...` > Add to Home Screen)
-4. Tap the icon to park
+The same `parkingtool.user.js` file works on both platforms. The script title includes your plate and lot code (e.g. "ParkingTool — ABC123 @ 12345") so you can manage multiple lots easily.
 
 ### Fallback: Bookmarklet (any browser)
 
@@ -57,7 +56,7 @@ The Tampermonkey script title includes your plate and lot code (e.g. "ParkingToo
 
 - Python 3.6+ (standard library only, no external dependencies)
 - Android: Firefox for Android + Tampermonkey
-- iOS: Shortcuts app (built-in)
+- iOS: Safari + [Userscripts](https://apps.apple.com/app/userscripts/id1463298887)
 
 ## Safety
 

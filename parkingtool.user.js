@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         ParkingTool
 // @namespace    parkingtool
-// @version      1.0
-// @description  Auto-fill and start free parking session on hangtag.io
+// @version      2.0
+// @description  One-tap free parking via Hangtag API (no DOM manipulation)
 // @match        https://pay.hangtag.io/en/park/*
 // @grant        none
 // @run-at       document-idle
@@ -18,94 +18,77 @@
   var MINUTES = 0;
   // ──────────────────────────────────────────────────────────
 
-  var setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
-  function fire(el) {
-    el.dispatchEvent(new Event('input', {bubbles: true}));
-    el.dispatchEvent(new Event('change', {bubbles: true}));
-  }
-  function wait(ms) { return new Promise(function(r) { setTimeout(r, ms); }); }
-  function find(sel, test) { return Array.from(document.querySelectorAll(sel)).find(test); }
+  var RECAPTCHA_KEY = '6LdQ01MpAAAAAPmcZhtrKQNwOPT3Guh7l5XBvshp';
+  var API_BASE = 'https://middleware-prod2.co.reefplatform.com';
+  var EZ_CODE = window.location.pathname.split('/').pop();
+  var CHANNEL = 'hangtag.io';
 
-  function waitForElement(testFn, timeout) {
-    timeout = timeout || 15000;
+  function gql(path, query, variables, headers) {
+    var body = { query: query };
+    if (variables) body.variables = variables;
+    var h = { 'Content-Type': 'application/json' };
+    if (headers) { for (var k in headers) h[k] = headers[k]; }
+    return fetch(API_BASE + path, {
+      method: 'POST', headers: h, body: JSON.stringify(body)
+    }).then(function(r) { return r.json(); });
+  }
+
+  function waitForRecaptcha() {
     return new Promise(function(resolve, reject) {
-      var elapsed = 0;
+      var n = 0;
       var timer = setInterval(function() {
-        var el = testFn();
-        elapsed += 300;
-        if (el) { clearInterval(timer); resolve(el); }
-        else if (elapsed >= timeout) { clearInterval(timer); reject('Timed out'); }
-      }, 300);
+        if (window.grecaptcha && grecaptcha.execute) {
+          clearInterval(timer);
+          resolve();
+        } else if (++n > 60) {
+          clearInterval(timer);
+          reject(new Error('reCAPTCHA not loaded'));
+        }
+      }, 500);
     });
   }
 
   async function run() {
-    // Wait for form to load
-    await waitForElement(function() {
-      return document.querySelector('input[placeholder*="e.g."]');
-    });
+    try {
+      await waitForRecaptcha();
 
-    // Set hours
-    var hourBtn = find('[role="button"]', function(b) {
-      return /^\d+ Hours?$/.test(b.textContent.trim());
-    });
-    if (hourBtn) {
-      hourBtn.click();
-      await wait(500);
-      var hourOpt = find('[role="option"]', function(o) {
-        var t = o.textContent.trim();
-        return t === HOURS + ' Hour' || t === HOURS + ' Hours';
-      });
-      if (hourOpt) hourOpt.click();
-      await wait(500);
-    }
+      var token = await grecaptcha.execute(RECAPTCHA_KEY, { action: 'submit' });
 
-    // Set minutes
-    var minBtn = find('[role="button"]', function(b) {
-      return /^\d+ Minutes?$/.test(b.textContent.trim());
-    });
-    if (minBtn && parseInt(minBtn.textContent) !== MINUTES) {
-      minBtn.click();
-      await wait(500);
-      var minOpt = find('[role="option"]', function(o) {
-        var t = o.textContent.trim();
-        return t === MINUTES + ' Minutes' || t === MINUTES + ' Minute';
-      });
-      if (minOpt) minOpt.click();
-      await wait(500);
-    }
+      var authData = await gql('/api/ia/open',
+        '{ getGuestUserAccess { authenticationResponse { accessToken idToken } } }');
+      var auth = authData.data.getGuestUserAccess.authenticationResponse;
+      var headers = { identity: auth.idToken, authorization: auth.accessToken };
 
-    // Fill license plate
-    var plateInput = document.querySelector('input[placeholder*="e.g."]');
-    if (plateInput) { setter.call(plateInput, PLATE); fire(plateInput); }
+      var duration = 'P0Y0M0DT' + HOURS + 'H' + MINUTES + 'M0S';
+      var quoteData = await gql('/api/posw',
+        'mutation q($r: QuoteRequest) { createQuote(request: $r) { quoteId total currency } }',
+        { r: { ezCode: EZ_CODE, duration: duration, reCaptchaToken: token } },
+        headers);
 
-    // Fill email
-    var emailInput = document.querySelector('input[type="email"]');
-    if (emailInput) { setter.call(emailInput, EMAIL); fire(emailInput); }
+      if (quoteData.errors) {
+        alert('ParkingTool: ' + quoteData.errors[0].message);
+        return;
+      }
 
-    await wait(500);
+      var quote = quoteData.data.createQuote;
+      if (parseFloat(quote.total) !== 0) {
+        alert('ParkingTool: NOT free (' + quote.total + ' ' + quote.currency + '). Aborting.');
+        return;
+      }
 
-    // Click Get Quote
-    var quoteBtn = find('button', function(b) {
-      return b.textContent.trim() === 'Get Quote';
-    });
-    if (!quoteBtn) { alert('ParkingTool: Get Quote not found'); return; }
-    quoteBtn.click();
+      var orderData = await gql('/api/posw',
+        'mutation o($r: OrderRequest) { createPendingOrder(request: $r) { orderId } }',
+        { r: { quoteId: quote.quoteId, vehicleId: PLATE, notificationEmailAddress: EMAIL, channel: CHANNEL } },
+        headers);
 
-    // Wait for Start Session button
-    var startBtn = await waitForElement(function() {
-      return find('button', function(b) {
-        return b.textContent.indexOf('Start Session') !== -1 && !b.disabled;
-      });
-    });
+      if (orderData.errors) {
+        alert('ParkingTool: ' + orderData.errors[0].message);
+        return;
+      }
 
-    // Verify free and click
-    if (startBtn.textContent.indexOf('FREE') !== -1) {
-      startBtn.click();
-      await wait(1000);
       alert('Parking session started!');
-    } else {
-      alert('ParkingTool: NOT free (' + startBtn.textContent.trim() + '). Aborting.');
+    } catch (e) {
+      alert('ParkingTool error: ' + e.message);
     }
   }
 

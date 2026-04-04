@@ -2,8 +2,7 @@
 ParkingTool — One-tap free parking session.
 
 Generates setup for both iOS and Android:
-  - iOS: Shortcut instructions + JavaScript to paste
-  - Android: Tampermonkey userscript (parkingtool.user.js)
+  - iOS + Android: Userscript (parkingtool.user.js) via Tampermonkey / Userscripts
   - Fallback: Bookmarklet (any browser, two taps)
 
 Usage:
@@ -113,51 +112,6 @@ def patch_userscript():
     return path
 
 
-# iOS Shortcut JS — same logic but wrapped for Safari's "Run JavaScript on Web Page"
-IOS_JS = r"""
-var P='__PLATE__',E='__EMAIL__',H=__HOURS__,M=__MINUTES__;
-var s=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;
-function f(e){e.dispatchEvent(new Event('input',{bubbles:1}));e.dispatchEvent(new Event('change',{bubbles:1}));}
-function wait(ms){return new Promise(function(r){setTimeout(r,ms)});}
-function find(sel,test){return Array.from(document.querySelectorAll(sel)).find(test);}
-async function run(){
-for(var i=0;i<30;i++){if(document.querySelector('input[placeholder*="e.g."]'))break;await wait(500);}
-var hb=find('[role="button"]',function(b){return /^\d+ Hours?$/.test(b.textContent.trim());});
-if(hb)hb.click();
-await wait(500);
-var ho=find('[role="option"]',function(o){var t=o.textContent.trim();return t===H+' Hour'||t===H+' Hours';});
-if(ho)ho.click();
-await wait(500);
-var mb=find('[role="button"]',function(b){return /^\d+ Minutes?$/.test(b.textContent.trim());});
-if(mb&&parseInt(mb.textContent)!==M){mb.click();await wait(500);
-var mo=find('[role="option"]',function(o){var t=o.textContent.trim();return t===M+' Minutes'||t===M+' Minute';});
-if(mo)mo.click();await wait(500);}
-var pi=document.querySelector('input[placeholder*="e.g."]');
-if(pi){s.call(pi,P);f(pi);}
-var ei=document.querySelector('input[type="email"]');
-if(ei){s.call(ei,E);f(ei);}
-await wait(500);
-var qb=find('button',function(b){return b.textContent.trim()==='Get Quote';});
-if(qb)qb.click();
-for(var j=0;j<30;j++){await wait(500);
-var sb=find('button',function(b){return b.textContent.indexOf('Start Session')!==-1&&!b.disabled;});
-if(sb){if(sb.textContent.indexOf('FREE')!==-1){sb.click();await wait(1000);
-completion('Parking started!');}else{completion('NOT free: '+sb.textContent.trim());}return;}}
-completion('Timed out');
-}
-run();
-""".strip()
-
-
-def generate_ios_js():
-    js = IOS_JS
-    js = js.replace("__PLATE__", PLATE)
-    js = js.replace("__EMAIL__", EMAIL)
-    js = js.replace("__HOURS__", str(HOURS))
-    js = js.replace("__MINUTES__", str(MINUTES))
-    return js
-
-
 if __name__ == "__main__":
     if PLATE == "REPLACE_ME" or EMAIL == "REPLACE_ME@example.com":
         print("ERROR: Edit PLATE and EMAIL in parkingtool.py first!")
@@ -167,28 +121,27 @@ if __name__ == "__main__":
 
     bookmarklet = generate_bookmarklet()
     userscript_path = patch_userscript()
-    ios_js = generate_ios_js()
 
     print()
     print("=" * 60)
-    print(" iOS SHORTCUT — One tap")
+    print(" iOS + ANDROID — One tap (Userscript)")
     print("=" * 60)
     print()
-    print("Create a Shortcut with these 2 actions:")
-    print(f'  1. "Open URLs" → {PAGE_URL}')
-    print('  2. "Run JavaScript on Web Page" → paste this JS:')
+    print("The same userscript works on both platforms:")
+    print(f"  {userscript_path}")
     print()
-    print(ios_js)
+    print("  Android:")
+    print("    1. Install Firefox for Android + Tampermonkey extension")
+    print("    2. Open the userscript file and install it")
+    print(f"    3. Bookmark: {PAGE_URL}")
+    print("    4. Tap the bookmark — script runs automatically")
     print()
-    print("=" * 60)
-    print(" ANDROID — One tap (Tampermonkey)")
-    print("=" * 60)
-    print()
-    print("1. Install Firefox for Android + Tampermonkey extension")
-    print(f"2. Open this userscript file and install it:")
-    print(f"   {userscript_path}")
-    print(f"3. Bookmark: {PAGE_URL}")
-    print("4. Tap the bookmark — script runs automatically.")
+    print("  iOS:")
+    print("    1. Install Userscripts from the App Store (free)")
+    print("    2. Settings → Safari → Extensions → Userscripts → ON")
+    print("    3. In Safari, tap puzzle icon → Userscripts → add the script")
+    print(f"    4. Bookmark: {PAGE_URL}")
+    print("    5. Tap the bookmark — script runs automatically")
     print()
     print("=" * 60)
     print(" FALLBACK — Bookmarklet (any browser, two taps)")
